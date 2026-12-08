@@ -1,0 +1,81 @@
+# ==============================================================================
+# Custom Suricata IDS Rules (Passive Detection Mode)
+# SID Range: 9000101 - 9000399 (Local / Custom Lab Rules)
+# Compatible with Suricata 6.x and 7.x
+# ==============================================================================
+
+# ------------------------------------------------------------------------------
+# 1. NMAP PORT SCANS & RECONNAISSANCE (9000101 - 9000199)
+# ------------------------------------------------------------------------------
+
+# Nmap SYN Stealth Scan (-sS) / Rapid half-open TCP probing
+alert tcp any any -> $HOME_NET any (msg:"CUSTOM RECON Nmap TCP SYN Scan Detected"; flags:S,12; threshold:type both, track by_src, count 15, seconds 5; classtype:attempted-recon; metadata:attack_category port_scan, tool nmap_syn; sid:9000101; rev:1;)
+
+# Nmap FIN Scan (-sF) - FIN flag only without ACK (abnormal outside teardown)
+alert tcp any any -> $HOME_NET any (msg:"CUSTOM RECON Nmap TCP FIN Scan Detected"; flags:F,12; flow:stateless; threshold:type both, track by_src, count 5, seconds 5; classtype:attempted-recon; metadata:attack_category port_scan, tool nmap_fin; sid:9000102; rev:1;)
+
+# Nmap XMAS Tree Scan (-sX) - FIN + PSH + URG flags simultaneously
+alert tcp any any -> $HOME_NET any (msg:"CUSTOM RECON Nmap TCP XMAS Scan Detected"; flags:FPU,12; flow:stateless; threshold:type both, track by_src, count 3, seconds 5; classtype:attempted-recon; metadata:attack_category port_scan, tool nmap_xmas; sid:9000103; rev:1;)
+
+# Nmap NULL Scan (-sN) - No TCP flags set at all
+alert tcp any any -> $HOME_NET any (msg:"CUSTOM RECON Nmap TCP NULL Scan Detected"; flags:0; flow:stateless; threshold:type both, track by_src, count 3, seconds 5; classtype:attempted-recon; metadata:attack_category port_scan, tool nmap_null; sid:9000104; rev:1;)
+
+# Nmap ACK Scan (-sA) - Unsolicited ACK packets to probe firewall rules
+alert tcp any any -> $HOME_NET any (msg:"CUSTOM RECON Nmap TCP ACK Firewall Probe"; flags:A,12; flow:not_established; threshold:type both, track by_src, count 15, seconds 5; classtype:attempted-recon; metadata:attack_category port_scan, tool nmap_ack; sid:9000105; rev:1;)
+
+# Nmap UDP Port Scan (-sU) - Rapid UDP probes across destination ports
+alert udp any any -> $HOME_NET any (msg:"CUSTOM RECON Nmap UDP Port Scan Burst"; threshold:type both, track by_src, count 20, seconds 5; classtype:attempted-recon; metadata:attack_category port_scan, tool nmap_udp; sid:9000106; rev:1;)
+
+# UDP Scan Indicator - ICMP Type 3 Code 3 (Port Unreachable) storm returned
+alert icmp $HOME_NET any -> any any (msg:"CUSTOM RECON ICMP Port Unreachable Burst (UDP Scan Indicator)"; itype:3; icode:3; threshold:type both, track by_dst, count 10, seconds 5; classtype:attempted-recon; metadata:attack_category port_scan, tool udp_scan_response; sid:9000107; rev:1;)
+
+# Nmap Aggressive / Service & NSE HTTP Probes (-A / -sV / --script)
+alert http any any -> $HOME_NET any (msg:"CUSTOM RECON Nmap Scripting Engine (NSE) HTTP User-Agent"; http.user_agent; content:"Nmap Scripting Engine"; nocase; classtype:web-application-attack; metadata:attack_category aggressive_scan, tool nmap_nse; sid:9000108; rev:1;)
+
+alert http any any -> $HOME_NET any (msg:"CUSTOM RECON Nmap HTTP Service Discovery Probe"; http.uri; content:"/nmaplowercheck"; nocase; classtype:attempted-recon; metadata:attack_category aggressive_scan, tool nmap_sv; sid:9000109; rev:1;)
+
+# Aggressive multi-service connection sweep (-T4/-T5 / -A)
+alert tcp any any -> $HOME_NET any (msg:"CUSTOM RECON Aggressive Rapid TCP Connect Sweep"; flags:S,12; threshold:type both, track by_src, count 40, seconds 3; classtype:attempted-recon; metadata:attack_category aggressive_scan, tool nmap_aggressive; sid:9000110; rev:1;)
+
+# ------------------------------------------------------------------------------
+# 2. DoS & FLOODING PATTERNS (9000201 - 9000299)
+# ------------------------------------------------------------------------------
+
+# TCP SYN Flood
+alert tcp any any -> $HOME_NET any (msg:"CUSTOM DOS Potential TCP SYN Flood"; flags:S,12; detection_filter:track by_dst, count 100, seconds 2; classtype:attempted-dos; metadata:attack_category dos_flood, vector syn_flood; sid:9000201; rev:1;)
+
+# UDP Flood
+alert udp any any -> $HOME_NET any (msg:"CUSTOM DOS Potential UDP Traffic Flood"; detection_filter:track by_dst, count 150, seconds 2; classtype:attempted-dos; metadata:attack_category dos_flood, vector udp_flood; sid:9000202; rev:1;)
+
+# ICMP Echo Flood (Ping Flood / Smurf-style)
+alert icmp any any -> $HOME_NET any (msg:"CUSTOM DOS ICMP Echo Request Flood"; itype:8; detection_filter:track by_dst, count 50, seconds 2; classtype:attempted-dos; metadata:attack_category dos_flood, vector icmp_flood; sid:9000203; rev:1;)
+
+# HTTP GET Flood (Application-layer DoS)
+alert http any any -> $HOME_NET any (msg:"CUSTOM DOS HTTP GET Request Flood"; http.method; content:"GET"; detection_filter:track by_src, count 60, seconds 3; classtype:attempted-dos; metadata:attack_category dos_flood, vector http_flood; sid:9000204; rev:1;)
+
+# ------------------------------------------------------------------------------
+# 3. SUSPICIOUS CONNECTION BEHAVIOR & POST-EXPLOIT SIGNALS (9000301 - 9000399)
+# ------------------------------------------------------------------------------
+
+# Connections to common reverse-shell / C2 listener ports
+alert tcp $HOME_NET any -> any [4444,5555,1337,31337,9001] (msg:"CUSTOM SUSPICIOUS Outbound Connection to Common Reverse-Shell Port"; flags:S,12; threshold:type both, track by_src, count 1, seconds 10; classtype:trojan-activity; metadata:attack_category suspicious_behavior, vector c2_port; sid:9000301; rev:1;)
+
+# Cleartext interactive shell markers (/bin/sh or /bin/bash in stream)
+alert tcp any any -> any any (msg:"CUSTOM SUSPICIOUS Cleartext Shell Invocation (/bin/sh) in Payload"; flow:established; content:"/bin/sh"; nocase; classtype:shellcode-detect; metadata:attack_category suspicious_behavior, vector reverse_shell; sid:9000302; rev:1;)
+
+alert tcp any any -> any any (msg:"CUSTOM SUSPICIOUS Cleartext Shell Invocation (/bin/bash) in Payload"; flow:established; content:"/bin/bash"; nocase; classtype:shellcode-detect; metadata:attack_category suspicious_behavior, vector reverse_shell; sid:9000303; rev:1;)
+
+# Cleartext Telnet connection attempt
+alert tcp any any -> $HOME_NET 23 (msg:"CUSTOM SUSPICIOUS Cleartext Telnet Connection Attempt"; flags:S,12; threshold:type both, track by_src, count 1, seconds 10; classtype:policy-violation; metadata:attack_category suspicious_behavior, vector cleartext_protocol; sid:9000304; rev:1;)
+
+# Oversized ICMP Echo payload (potential ICMP tunneling or covert channel)
+alert icmp any any -> $HOME_NET any (msg:"CUSTOM SUSPICIOUS Oversized ICMP Echo Payload (Potential Tunneling)"; itype:8; dsize:>128; threshold:type both, track by_src, count 3, seconds 10; classtype:bad-unknown; metadata:attack_category suspicious_behavior, vector icmp_tunnel; sid:9000305; rev:1;)
+
+# Abnormal TCP RST storm (failed connection burst / brute-force / scan artifact)
+alert tcp any any -> any any (msg:"CUSTOM SUSPICIOUS Abnormal TCP RST Burst"; flags:R,12; threshold:type both, track by_src, count 25, seconds 5; classtype:misc-activity; metadata:attack_category suspicious_behavior, vector rst_storm; sid:9000306; rev:1;)
+
+# SSH Rapid Connection / Brute-Force Pattern
+alert tcp any any -> $HOME_NET 22 (msg:"CUSTOM SUSPICIOUS Rapid SSH Connection Attempts (Brute-Force)"; flags:S,12; threshold:type both, track by_src, count 8, seconds 10; classtype:attempted-admin; metadata:attack_category suspicious_behavior, vector ssh_bruteforce; sid:9000307; rev:1;)
+
+# Common Web Vulnerability Scanner User-Agents (Nikto, SQLMap, Gobuster)
+alert http any any -> $HOME_NET any (msg:"CUSTOM SUSPICIOUS Automated Web Scanner User-Agent (Nikto/SQLMap/Gobuster)"; http.user_agent; pcre:"/(nikto|sqlmap|gobuster|dirbuster|masscan)/i"; classtype:web-application-attack; metadata:attack_category suspicious_behavior, vector web_scanner; sid:9000308; rev:1;)

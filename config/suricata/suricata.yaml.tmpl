@@ -1,0 +1,155 @@
+%YAML 1.1
+---
+# Suricata IDS/IPS Configuration Template (compatible with Suricata 6.x & 7.x)
+# Rendered by scripts/setup_ids.sh and scripts/manage_ids.sh
+
+vars:
+  address-groups:
+    HOME_NET: "[__HOME_NET__]"
+    EXTERNAL_NET: "!$HOME_NET"
+    HTTP_SERVERS: "$HOME_NET"
+    SSH_SERVERS: "$HOME_NET"
+  port-groups:
+    HTTP_PORTS: "80"
+    SHELLCODE_PORTS: "!80"
+    SSH_PORTS: 22
+
+default-log-dir: /var/log/suricata/
+
+stats:
+  enabled: yes
+  interval: 2
+
+outputs:
+  - fast:
+      enabled: yes
+      filename: fast.log
+      append: yes
+
+  - eve-log:
+      enabled: yes
+      filetype: regular
+      filename: eve.json
+      pcap-file: false
+      community-id: true
+      community-id-seed: 0
+      xff:
+        enabled: no
+      types:
+        - alert:
+            payload: no
+            payload-printable: yes
+            packet: no
+            metadata: yes
+            http-body: no
+            tagged-packets: yes
+        - anomaly:
+            enabled: yes
+            types:
+              decode: yes
+              stream: yes
+              applayer: yes
+        - http:
+            extended: yes
+        - dns:
+            query: yes
+            answer: yes
+        - tls:
+            extended: yes
+            ja3-fingerprints: yes
+        - ssh:
+        - flow:
+        - netflow:
+        - stats:
+            totals: yes
+            threads: no
+            deltas: no
+
+  - stats:
+      enabled: yes
+      filename: stats.log
+      append: yes
+      totals: yes
+      threads: no
+
+logging:
+  default-log-level: notice
+  outputs:
+    - console:
+        enabled: no
+    - file:
+        enabled: yes
+        level: info
+        filename: suricata.log
+
+# Passive IDS capture via AF_PACKET (zero-copy ring buffer)
+af-packet:
+  - interface: __INTERFACE__
+    cluster-id: 99
+    cluster-type: cluster_flow
+    defrag: yes
+    use-mmap: yes
+    tpacket-v3: yes
+    ring-size: 2048
+    block-size: 32768
+  - interface: lo
+    cluster-id: 98
+    cluster-type: cluster_flow
+    defrag: yes
+    use-mmap: yes
+    tpacket-v3: yes
+
+# Inline IPS capture via Netfilter NFQUEUE (used when launched with -q 0)
+nfq:
+  mode: accept
+  repeat-mark: 1
+  repeat-mask: 1
+  fail-open: yes
+
+app-layer:
+  protocols:
+    tls:
+      enabled: yes
+      detection-ports:
+        dp: 443
+      ja3-fingerprints: yes
+    http:
+      enabled: yes
+    ssh:
+      enabled: yes
+    dns:
+      enabled: yes
+    ftp:
+      enabled: yes
+
+stream:
+  memcap: 64mb
+  checksum-validation: no
+  inline: auto
+  reassembly:
+    memcap: 256mb
+    depth: 1mb
+    toserver-chunk-size: 2560
+    toclient-chunk-size: 2560
+
+detect:
+  profile: medium
+  sgh-mpm-context: auto
+  inspection-recursion-limit: 3000
+
+default-rule-path: /etc/suricata/rules
+
+rule-files:
+  - custom-ids.rules
+__EXTRA_RULE_FILES__
+
+classification-file: /etc/suricata/classification.config
+reference-config-file: /etc/suricata/reference.config
+threshold-file: /etc/suricata/threshold.config
+
+# Disable checksum errors on loopback / virtual NICs with TX checksum offloading
+pcap:
+  - interface: __INTERFACE__
+    checksum-checks: no
+  - interface: lo
+    checksum-checks: no

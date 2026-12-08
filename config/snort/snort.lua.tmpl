@@ -1,0 +1,42 @@
+--------------------------------------------------------------------------------
+-- Snort 3 Configuration Template (Alternative Engine Parity Reference)
+-- Tested structure for Ubuntu/Debian Snort 3 (`snort -c /etc/snort/snort.lua`)
+--------------------------------------------------------------------------------
+
+HOME_NET = '__HOME_NET__'
+EXTERNAL_NET = '!$HOME_NET'
+
+include 'snort_defaults.lua'
+
+ips = {
+    mode = tap, -- Change to 'inline' with DAQ nfq for IPS mode
+    variables = default_variables,
+    rules = [[
+        include /etc/snort/rules/snort-local.rules
+    ]]
+}
+
+-- Enable JSON unified/alert logging for comparison with Suricata eve.json
+alert_json = {
+    file = true,
+    fields = 'timestamp pkt_num proto pkt_gen pkt_len dir src_ap dst_ap rule action msg'
+}
+
+-- DAQ configuration: afpacket for passive IDS, nfq for inline IPS
+daq = {
+    module_dirs = { '/usr/lib/x86_64-linux-gnu/daq' },
+    inputs = { '__INTERFACE__' },
+    modules = {
+        {
+            name = 'afpacket',
+            mode = 'passive'
+        }
+    }
+}
+
+stream = {}
+stream_tcp = {}
+http_inspect = {}
+ssl = {}
+dns = {}
+ssh = {}

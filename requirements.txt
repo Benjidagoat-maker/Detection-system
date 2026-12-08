@@ -1,0 +1,7 @@
+# Core dependencies for anomaly detection, live dashboard, and benchmarking
+numpy>=1.24.0
+scikit-learn>=1.3.0
+rich>=13.5.0
+psutil>=5.9.0
+scapy>=2.5.0
+PyYAML>=6.0

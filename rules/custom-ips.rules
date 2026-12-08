@@ -1,0 +1,37 @@
+# ==============================================================================
+# Custom Suricata IPS Rules (Inline NFQUEUE Blocking Mode)
+# SID Range: 9000101 - 9000399
+#
+# In IPS mode, malformed stealth scans (XMAS/NULL/FIN), active DoS floods,
+# and clear reverse-shell / web-scanner traffic are actively DROPPED.
+# High-rate SYN/UDP alerts remain thresholded before dropping to minimize
+# accidental blocking of normal bursts during lab demos.
+# ==============================================================================
+
+# --- Port Scans & Recon ---
+drop tcp any any -> $HOME_NET any (msg:"CUSTOM IPS DROP Nmap TCP SYN Scan"; flags:S,12; detection_filter:track by_src, count 20, seconds 5; classtype:attempted-recon; metadata:attack_category port_scan, mode ips; sid:9000101; rev:2;)
+drop tcp any any -> $HOME_NET any (msg:"CUSTOM IPS DROP Nmap TCP FIN Scan"; flags:F,12; flow:stateless; detection_filter:track by_src, count 3, seconds 5; classtype:attempted-recon; metadata:attack_category port_scan, mode ips; sid:9000102; rev:2;)
+drop tcp any any -> $HOME_NET any (msg:"CUSTOM IPS DROP Nmap TCP XMAS Scan"; flags:FPU,12; flow:stateless; classtype:attempted-recon; metadata:attack_category port_scan, mode ips; sid:9000103; rev:2;)
+drop tcp any any -> $HOME_NET any (msg:"CUSTOM IPS DROP Nmap TCP NULL Scan"; flags:0; flow:stateless; classtype:attempted-recon; metadata:attack_category port_scan, mode ips; sid:9000104; rev:2;)
+alert tcp any any -> $HOME_NET any (msg:"CUSTOM IPS ALERT Nmap TCP ACK Probe"; flags:A,12; flow:not_established; threshold:type both, track by_src, count 15, seconds 5; classtype:attempted-recon; metadata:attack_category port_scan, mode ips; sid:9000105; rev:2;)
+drop udp any any -> $HOME_NET any (msg:"CUSTOM IPS DROP Nmap UDP Port Scan Burst"; detection_filter:track by_src, count 25, seconds 5; classtype:attempted-recon; metadata:attack_category port_scan, mode ips; sid:9000106; rev:2;)
+alert icmp $HOME_NET any -> any any (msg:"CUSTOM IPS ALERT ICMP Port Unreachable Burst"; itype:3; icode:3; threshold:type both, track by_dst, count 10, seconds 5; classtype:attempted-recon; metadata:attack_category port_scan, mode ips; sid:9000107; rev:2;)
+drop http any any -> $HOME_NET any (msg:"CUSTOM IPS DROP Nmap NSE HTTP User-Agent"; http.user_agent; content:"Nmap Scripting Engine"; nocase; classtype:web-application-attack; metadata:attack_category aggressive_scan, mode ips; sid:9000108; rev:2;)
+drop http any any -> $HOME_NET any (msg:"CUSTOM IPS DROP Nmap HTTP Service Probe"; http.uri; content:"/nmaplowercheck"; nocase; classtype:attempted-recon; metadata:attack_category aggressive_scan, mode ips; sid:9000109; rev:2;)
+drop tcp any any -> $HOME_NET any (msg:"CUSTOM IPS DROP Aggressive Rapid TCP Sweep"; flags:S,12; detection_filter:track by_src, count 40, seconds 3; classtype:attempted-recon; metadata:attack_category aggressive_scan, mode ips; sid:9000110; rev:2;)
+
+# --- DoS & Flooding ---
+drop tcp any any -> $HOME_NET any (msg:"CUSTOM IPS DROP TCP SYN Flood"; flags:S,12; detection_filter:track by_dst, count 100, seconds 2; classtype:attempted-dos; metadata:attack_category dos_flood, mode ips; sid:9000201; rev:2;)
+drop udp any any -> $HOME_NET any (msg:"CUSTOM IPS DROP UDP Traffic Flood"; detection_filter:track by_dst, count 150, seconds 2; classtype:attempted-dos; metadata:attack_category dos_flood, mode ips; sid:9000202; rev:2;)
+drop icmp any any -> $HOME_NET any (msg:"CUSTOM IPS DROP ICMP Echo Flood"; itype:8; detection_filter:track by_dst, count 50, seconds 2; classtype:attempted-dos; metadata:attack_category dos_flood, mode ips; sid:9000203; rev:2;)
+drop http any any -> $HOME_NET any (msg:"CUSTOM IPS DROP HTTP GET Request Flood"; http.method; content:"GET"; detection_filter:track by_src, count 60, seconds 3; classtype:attempted-dos; metadata:attack_category dos_flood, mode ips; sid:9000204; rev:2;)
+
+# --- Suspicious Behavior ---
+drop tcp $HOME_NET any -> any [4444,5555,1337,31337,9001] (msg:"CUSTOM IPS DROP Outbound Reverse-Shell Port"; flags:S,12; classtype:trojan-activity; metadata:attack_category suspicious_behavior, mode ips; sid:9000301; rev:2;)
+drop tcp any any -> any any (msg:"CUSTOM IPS DROP Cleartext /bin/sh Payload"; flow:established; content:"/bin/sh"; nocase; classtype:shellcode-detect; metadata:attack_category suspicious_behavior, mode ips; sid:9000302; rev:2;)
+drop tcp any any -> any any (msg:"CUSTOM IPS DROP Cleartext /bin/bash Payload"; flow:established; content:"/bin/bash"; nocase; classtype:shellcode-detect; metadata:attack_category suspicious_behavior, mode ips; sid:9000303; rev:2;)
+alert tcp any any -> $HOME_NET 23 (msg:"CUSTOM IPS ALERT Cleartext Telnet Connection"; flags:S,12; threshold:type both, track by_src, count 1, seconds 10; classtype:policy-violation; metadata:attack_category suspicious_behavior, mode ips; sid:9000304; rev:2;)
+drop icmp any any -> $HOME_NET any (msg:"CUSTOM IPS DROP Oversized ICMP Payload"; itype:8; dsize:>128; detection_filter:track by_src, count 3, seconds 10; classtype:bad-unknown; metadata:attack_category suspicious_behavior, mode ips; sid:9000305; rev:2;)
+alert tcp any any -> any any (msg:"CUSTOM IPS ALERT Abnormal TCP RST Burst"; flags:R,12; threshold:type both, track by_src, count 25, seconds 5; classtype:misc-activity; metadata:attack_category suspicious_behavior, mode ips; sid:9000306; rev:2;)
+drop tcp any any -> $HOME_NET 22 (msg:"CUSTOM IPS DROP Rapid SSH Brute-Force"; flags:S,12; detection_filter:track by_src, count 8, seconds 10; classtype:attempted-admin; metadata:attack_category suspicious_behavior, mode ips; sid:9000307; rev:2;)
+drop http any any -> $HOME_NET any (msg:"CUSTOM IPS DROP Automated Web Scanner User-Agent"; http.user_agent; pcre:"/(nikto|sqlmap|gobuster|dirbuster|masscan)/i"; classtype:web-application-attack; metadata:attack_category suspicious_behavior, mode ips; sid:9000308; rev:2;)

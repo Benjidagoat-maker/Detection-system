@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+
+# Runtime logs, captures, models, and generated reports
+logs/*.jsonl
+logs/*.log
+logs/*.pid
+logs/*.pcap
+!logs/.gitkeep
+models/*.pkl
+models/*.json
+!models/.gitkeep
+reports/*.md
+reports/*.json
+reports/*.csv
+!reports/.gitkeep
+
+# Temporary / generated config outputs
+config/generated/
+*.tmp
+*.bak
+.DS_Store
+Thumbs.db

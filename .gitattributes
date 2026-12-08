@@ -1,0 +1,14 @@
+# Enforce LF line endings for cross-platform Windows -> Linux Git workflows
+* text=auto eol=lf
+
+*.sh text eol=lf
+*.py text eol=lf
+*.rules text eol=lf
+*.yaml text eol=lf
+*.yml text eol=lf
+*.tmpl text eol=lf
+*.conf text eol=lf
+*.config text eol=lf
+*.lua text eol=lf
+*.md text eol=lf
+Makefile text eol=lf

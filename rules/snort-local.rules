@@ -1,0 +1,35 @@
+# ==============================================================================
+# Snort 3 / Snort 2 Compatible Local Rules (Parity with custom-ids.rules)
+# See docs/snort_notes.md for setup and Suricata vs. Snort syntax differences.
+# ==============================================================================
+
+# Nmap SYN Scan
+alert tcp any any -> $HOME_NET any (msg:"SNORT RECON Nmap TCP SYN Scan"; flags:S; detection_filter:track by_src, count 15, seconds 5; sid:9100101; rev:1;)
+
+# Nmap FIN Scan
+alert tcp any any -> $HOME_NET any (msg:"SNORT RECON Nmap TCP FIN Scan"; flags:F; detection_filter:track by_src, count 5, seconds 5; sid:9100102; rev:1;)
+
+# Nmap XMAS Scan
+alert tcp any any -> $HOME_NET any (msg:"SNORT RECON Nmap TCP XMAS Scan"; flags:FPU; detection_filter:track by_src, count 3, seconds 5; sid:9100103; rev:1;)
+
+# Nmap NULL Scan
+alert tcp any any -> $HOME_NET any (msg:"SNORT RECON Nmap TCP NULL Scan"; flags:0; detection_filter:track by_src, count 3, seconds 5; sid:9100104; rev:1;)
+
+# Nmap UDP Scan
+alert udp any any -> $HOME_NET any (msg:"SNORT RECON Nmap UDP Port Scan"; detection_filter:track by_src, count 20, seconds 5; sid:9100106; rev:1;)
+
+# Nmap NSE HTTP User-Agent (Snort 3 sticky buffer syntax)
+alert http any any -> $HOME_NET any (msg:"SNORT RECON Nmap Scripting Engine User-Agent"; http_header:field user-agent; content:"Nmap Scripting Engine",nocase; sid:9100108; rev:1;)
+
+# DoS: TCP SYN Flood
+alert tcp any any -> $HOME_NET any (msg:"SNORT DOS Potential TCP SYN Flood"; flags:S; detection_filter:track by_dst, count 100, seconds 2; sid:9100201; rev:1;)
+
+# DoS: UDP Flood
+alert udp any any -> $HOME_NET any (msg:"SNORT DOS Potential UDP Flood"; detection_filter:track by_dst, count 150, seconds 2; sid:9100202; rev:1;)
+
+# DoS: ICMP Echo Flood
+alert icmp any any -> $HOME_NET any (msg:"SNORT DOS ICMP Echo Flood"; itype:8; detection_filter:track by_dst, count 50, seconds 2; sid:9100203; rev:1;)
+
+# Suspicious Outbound Reverse-Shell Port & Cleartext Shell
+alert tcp $HOME_NET any -> any 4444 (msg:"SNORT SUSPICIOUS Outbound Port 4444"; flags:S; sid:9100301; rev:1;)
+alert tcp any any -> any any (msg:"SNORT SUSPICIOUS Cleartext /bin/sh"; flow:established; content:"/bin/sh",nocase; sid:9100302; rev:1;)
